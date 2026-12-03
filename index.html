@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
+<title>YouTube TV</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;user-select:none}
+body{background:#121212;color:#fff;font-family:sans-serif;display:flex;flex-direction:column;height:100vh;overflow:hidden}
+.top-bar{display:flex;align-items:center;background:#181818;padding:10px 16px;gap:8px}
+.logo{display:flex;align-items:center;gap:6px;font-size:19px;font-weight:800;white-space:nowrap}
+.logo-icon{background:#ff0000;padding:2px 7px;border-radius:6px;font-size:12px}
+.pill-btn{background:#262626;color:#fff;border:2px solid #383838;padding:7px 14px;font-size:13px;font-weight:600;border-radius:25px;outline:none;cursor:pointer;white-space:nowrap}
+.search-pill{flex:1;display:flex;align-items:center;background:#1e1e1e;border:2px solid #3a3a3a;border-radius:25px;padding:2px 10px}
+.search-pill:focus-within{border-color:#ff5722;background:#252525}
+.search-pill input{flex:1;background:transparent;border:none;color:#fff;font-size:14px;padding:6px;outline:none;user-select:text}
+.lang-div{width:1px;height:18px;background:#444;margin:0 6px}
+.lang-btn{background:transparent;border:none;color:#ddd;font-size:12px;font-weight:600;cursor:pointer;outline:none;padding:4px}
+.mic-btn{width:38px;height:38px;border-radius:50%;background:#262626;border:2px solid #383838;color:#fff;font-size:16px;display:flex;align-items:center;justify-content:center;cursor:pointer;outline:none;flex-shrink:0}
+.mic-btn.listening{background:#ff0000!important;border-color:#ff0!important}
+.pill-btn:focus,.cat-btn:focus,.mic-btn:focus,.lang-btn:focus{border-color:#ff5722!important;background:#2f2f2f!important}
+.cat-bar{display:flex;gap:8px;padding:6px 16px 10px;background:#181818;overflow-x:auto;border-bottom:1px solid #282828}
+.cat-btn{background:#262626;color:#f1f1f1;border:2px solid #383838;padding:6px 14px;border-radius:20px;font-size:13px;font-weight:600;cursor:pointer;outline:none;white-space:nowrap}
+.cat-btn.active{border-color:#ff5722;background:#2c221e}
+.main-area{flex:1;overflow-y:auto;padding:14px 16px}
+.video-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.video-card{background:#1c1c1c;border:2px solid #2c2c2c;border-radius:12px;overflow:hidden;cursor:pointer;outline:none}
+.video-card:focus{border-color:#ff5722!important;transform:scale(1.03)}
+.thumb-box{position:relative;width:100%;height:145px;background:#000}
+.thumb-box img{width:100%;height:100%;object-fit:cover;display:block}
+.dur{position:absolute;bottom:6px;right:6px;background:rgba(0,0,0,.85);font-size:11px;font-weight:bold;padding:2px 6px;border-radius:4px}
+.v-info{padding:8px 10px}
+.v-title{font-size:13px;font-weight:700;line-height:1.3;height:34px;overflow:hidden}
+.v-meta{font-size:11px;color:#aaa;margin-top:3px}
+.status{text-align:center;margin-top:35px;font-size:16px;color:#bbb}
+.toast{position:fixed;top:68px;left:50%;transform:translateX(-50%);background:rgba(255,0,0,.95);padding:8px 20px;border-radius:25px;font-size:14px;font-weight:bold;display:none;z-index:10005}
+.player{display:none;position:fixed;top:0;left:0;width:100vw;height:100vh;background:#000;z-index:9999}
+.player.active{display:block}
+#ytBox,#ytBox iframe{width:100vw!important;height:100vh!important;border:none}
+.back-btn{position:fixed;top:12px;left:12px;background:rgba(20,20,20,.85);color:#fff;border:2px solid rgba(255,255,255,.45);padding:6px 14px;border-radius:20px;font-size:13px;font-weight:bold;cursor:pointer;outline:none;z-index:10002}
+.back-btn:focus{background:#ff0000!important;border-color:#fff!important}
+.drawer{position:fixed;bottom:0;left:0;width:100vw;background:linear-gradient(to top,rgba(0,0,0,.98) 85%,transparent);padding:18px 16px 14px;z-index:10003;transform:translateY(100%);transition:transform .25s ease}
+.drawer.open{transform:translateY(0)}
+.d-head{font-size:13px;font-weight:bold;margin-bottom:10px;display:flex;justify-content:space-between}
+.d-list{display:flex;gap:12px;overflow-x:auto;padding-bottom:6px}
+.d-card{min-width:190px;max-width:190px;background:#1e1e1e;border:2px solid #444;border-radius:10px;overflow:hidden;cursor:pointer;outline:none;flex-shrink:0}
+.d-card:focus{border-color:#ff5722!important;transform:scale(1.04);background:#2c2c2c}
+.d-card img{width:100%;height:105px;object-fit:cover;display:block}
+.d-title{padding:7px 9px;font-size:12px;font-weight:bold;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+</style>
+</head>
+<body>
+<div class="top-bar">
+<div class="logo"><span class="logo-icon">▶</span> YouTube</div>
+<button class="pill-btn" onclick="selectCat(document.querySelector('.cat-btn'),'sports')">Home</button>
+<div class="search-pill">
+<input type="text" id="qBox" placeholder="Search videos...">
+<div class="lang-div"></div>
+<button id="lBtn" class="lang-btn" onclick="toggleLang()">UR/EN</button>
+</div>
+<button id="mBtn" class="mic-btn" onclick="voiceSearch()">🎤</button>
+<button class="pill-btn" onclick="doSearch()">Search</button>
+</div>
+
+<div class="cat-bar">
+<button class="cat-btn active" onclick="selectCat(this,'sports')">Live Sports 🏏</button>
+<button class="cat-btn" onclick="selectCat(this,'dramas')">Dramas</button>
+<button class="cat-btn" onclick="selectCat(this,'movies')">Movies</button>
+<button class="cat-btn" onclick="selectCat(this,'news')">Live News</button>
+<button class="cat-btn" onclick="selectCat(this,'tilawat')">Tilawat</button>
+<button class="cat-btn" onclick="selectCat(this,'songs')">Songs</button>
+<button class="cat-btn" onclick="selectCat(this,'cartoons')">Cartoons</button>
+</div>
+
+<div id="toast" class="toast">🎤 Boliye, main sun raha hoon...</div>
+<div class="main-area"><div id="status" class="status" style="display:none"></div><div id="grid" class="video-grid"></div></div>
+
+<div id="player" class="player">
+<button id="bBtn" class="back-btn" onclick="goBack()">⬅ Back</button>
+<div id="ytBox"></div>
+<div id="drawer" class="drawer" tabindex="-1">
+<div class="d-head"><span>🎬 Up Next Videos (Remote se select karein)</span><span>⬆ Up arrow se band karein</span></div>
+<div id="dList" class="d-list"></div>
+</div>
+</div>
+
+<script>
+var qBox=document.getElementById('qBox'),mBtn=document.getElementById('mBtn'),lBtn=document.getElementById('lBtn'),toast=document.getElementById('toast'),grid=document.getElementById('grid'),statusEl=document.getElementById('status'),player=document.getElementById('player'),drawer=document.getElementById('drawer'),dList=document.getElementById('dList'),bBtn=document.getElementById('bBtn');
+var lang='ur-PK',curList=[],curIdx=0,hasHist=false;
+
+var catQueries={
+sports:"Pakistan cricket live match highlights",
+dramas:"Pakistani drama latest episode full",
+movies:"Pakistani full movie HD",
+news:"Geo News ARY News live Pakistan",
+tilawat:"Tilawat Quran Surah Rahman Makkah live",
+songs:"Coke Studio Pakistan hit songs",
+cartoons:"Urdu cartoon for kids full episode"
+};
+
+var safeVids=[
+{id:"jfKfPfyJRdk",t:"24/7 Live HD Stream & Relaxing Radio",a:"Live Stream",d:"LIVE"},
+{id:"LXb3EKWsInQ",t:"4K Ultra HD Nature & Adventure Film",a:"4K World",d:"10:15"},
+{id:"aqz-KE-bpKQ",t:"Full HD Animated Family Movie",a:"Kids Cinema",d:"10:34"},
+{id:"ysz5S6PUM-U",t:"HD Sports & Action Highlights",a:"Sports HD",d:"12:00"},
+{id:"M7lc1UVf-VE",t:"YouTube Developers & Tech Stream",a:"YouTube",d:"18:20"},
+{id:"5qap5aO4i9A",t:"Non-Stop Music & Chill Beats",a:"Music TV",d:"LIVE"}
+];
+
+window.onload=function(){loadCat('sports')};
+
+window.addEventListener('popstate',function(){
+hasHist=false;
+if(drawer.classList.contains('open')){
+toggleDrawer(false);
+pushPlayerHist();
+}else if(player.classList.contains('active')){
+closePlayer(true);
+}
+});
+
+function pushPlayerHist(){
+if(!hasHist){
+try{history.pushState({p:1},"","#playing");hasHist=true}catch(e){}
+}
+}
+
+function goBack(){
+if(drawer.classList.contains('open')){toggleDrawer(false);return}
+if(hasHist){try{history.back()}catch(e){closePlayer(true)}}
+else closePlayer(true);
+}
+
+function toggleLang(){
+lang=(lang==='ur-PK')?'en-US':'ur-PK';
+lBtn.innerText=(lang==='ur-PK')?"UR/EN":"ENG";
+}
+
+function selectCat(btn,k){
+var b=document.querySelectorAll('.cat-btn');
+for(var i=0;i<b.length;i++)b[i].classList.remove('active');
+if(btn)btn.classList.add('active');
+loadCat(k);
+}
+
+function loadCat(k){
+var q=catQueries[k]||catQueries.sports;
+doSearch(q,true);
+}
+
+function xhrGet(url,ms,cb){
+var done=false,t=setTimeout(function(){if(!done){done=true;cb(null)}},ms);
+var x=new XMLHttpRequest();
+x.open("GET",url,true);
+x.onreadystatechange=function(){if(x.readyState===4&&!done){done=true;clearTimeout(t);cb(x.status>=200&&x.status<300?x.responseText:null)}};
+x.onerror=function(){if(!done){done=true;clearTimeout(t);cb(null)}};
+x.send();
+}
+
+function parseVids(type,txt){
+var v=[];
+if(type==="inv"){
+var d=JSON.parse(txt);
+for(var i=0;i<d.length&&v.length<9;i++){
+if(d[i].videoId)v.push({id:d[i].videoId,t:d[i].title,a:d[i].author||"YouTube",d:"HD"});
+}
+}else if(type==="piped"){
+var p=JSON.parse(txt);
+if(p.items){
+for(var j=0;j<p.items.length&&v.length<9;j++){
+var u=p.items[j].url||"";
+if(u.indexOf("v=")!==-1)v.push({id:u.split("v=")[1].split("&")[0],t:p.items[j].title,a:p.items[j].uploaderName||"YouTube",d:"HD"});
+}
+}
+}else if(type==="proxy"){
+var m=txt.match(/\"videoId\":\"([a-zA-Z0-9_-]{11})\"/g);
+if(m){
+var seen={};
+for(var k=0;k<m.length&&v.length<9;k++){
+var id=m[k].split('"')[3];
+if(!seen[id]){seen[id]=1;v.push({id:id,t:"YouTube Video "+(v.length+1),a:"YouTube",d:"HD"})}
+}
+}
+}
+return v;
+}
+
+function doSearch(cq,isSilent){
+var q=cq||qBox.value.trim();
+if(!q)return;
+closePlayer(true);
+if(!isSilent){
+grid.innerHTML="";
+statusEl.style.display="block";
+statusEl.innerText="🔍 '"+q+"' search ho raha hai...";
+}else{
+curList=safeVids;
+render(safeVids);
+}
+var qe=encodeURIComponent(q),fin=false;
+var srcs=[
+{t:"inv",u:"https://inv.nadeko.net/api/v1/search?q="+qe},
+{t:"inv",u:"https://invidious.nerdvpn.de/api/v1/search?q="+qe},
+{t:"piped",u:"https://api.piped.private.coffee/search?filter=videos&q="+qe},
+{t:"proxy",u:"https://api.allorigins.win/raw?url="+encodeURIComponent("https://www.youtube.com/results?search_query="+qe)}
+];
+var fb=setTimeout(function(){
+if(!fin){fin=true;if(!isSilent){curList=safeVids;render(safeVids)}}
+},4500);
+
+srcs.forEach(function(s){
+xhrGet(s.u,4200,function(txt){
+if(fin||!txt)return;
+try{
+var v=parseVids(s.t,txt);
+if(v.length>0&&!fin){fin=true;clearTimeout(fb);curList=v;render(v)}
+}catch(e){}
+});
+});
+}
+
+function render(items){
+statusEl.style.display="none";
+grid.innerHTML="";
+dList.innerHTML="";
+for(var i=0;i<items.length;i++){
+(function(idx){
+var it=items[idx];
+var th='<img src="https://i.ytimg.com/vi/'+it.id+'/hqdefault.jpg">';
+var c=document.createElement("div");
+c.className="video-card";c.tabIndex=0;
+c.innerHTML='<div class="thumb-box">'+th+'<span class="dur">'+(it.d||"HD")+'</span></div><div class="v-info"><div class="v-title">'+it.t+'</div><div class="v-meta">'+it.a+'</div></div>';
+c.onclick=function(){playIdx(idx)};
+c.onkeydown=function(e){if(e.key==="Enter"||e.keyCode===13)playIdx(idx)};
+grid.appendChild(c);
+
+var dc=document.createElement("div");
+dc.className="d-card";dc.tabIndex=0;
+dc.innerHTML=th+'<div class="d-title">'+it.t+'</div>';
+dc.onclick=function(){playIdx(idx)};
+dc.onkeydown=function(e){if(e.key==="Enter"||e.keyCode===13)playIdx(idx)};
+dList.appendChild(dc);
+})(i);
+}
+var fc=document.querySelector('.video-card');
+if(fc)fc.focus();
+}
+
+function toggleDrawer(st){
+if(typeof st==='boolean'){if(st)drawer.classList.add('open');else drawer.classList.remove('open')}
+else drawer.classList.toggle('open');
+if(drawer.classList.contains('open')){var f=dList.querySelector('.d-card');if(f)f.focus()}
+else bBtn.focus();
+}
+
+function playIdx(idx){
+if(!curList||!curList.length)return;
+curIdx=idx;
+var it=curList[idx];
+player.classList.add("active");
+drawer.classList.remove("open");
+pushPlayerHist();
+bBtn.focus();
+var box=document.getElementById('ytBox');
+box.innerHTML='<iframe src="https://www.youtube.com/embed/'+it.id+'?autoplay=1&playsinline=1&rel=0&modestbranding=1" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe>';
+}
+
+function closePlayer(skipHist){
+document.getElementById('ytBox').innerHTML="";
+drawer.classList.remove("open");
+player.classList.remove("active");
+if(!skipHist&&hasHist){try{history.back()}catch(e){}}
+hasHist=false;
+var fc=document.querySelectorAll('.video-card')[curIdx]||document.querySelector('.video-card');
+if(fc)fc.focus();
+}
+
+function voiceSearch(){
+var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+if(!SR){qBox.focus();return}
+try{
+var r=new SR();r.lang=lang;r.interimResults=false;
+r.onstart=function(){mBtn.classList.add('listening');toast.innerText="🎤 Boliye, main sun raha hoon...";toast.style.display="block"};
+r.onresult=function(e){var t=e.results[0][0].transcript;qBox.value=t;toast.innerText="🔍 Searching: "+t;doSearch(t,false)};
+r.onerror=function(){qBox.focus()};
+r.onend=function(){mBtn.classList.remove('listening');setTimeout(function(){toast.style.display="none"},2000)};
+r.start();
+}catch(e){qBox.focus()}
+}
+
+document.addEventListener('keydown',function(e){
+var c=e.keyCode||e.which;
+if(player.classList.contains('active')){
+if(e.key==='ArrowDown'||c===40){e.preventDefault();toggleDrawer(true)}
+else if(e.key==='ArrowUp'||c===38){
+if(drawer.classList.contains('open')){e.preventDefault();toggleDrawer(false)}
+else{e.preventDefault();bBtn.focus()}
+}
+else if(drawer.classList.contains('open')&&(e.key==='ArrowRight'||c===39||e.key==='ArrowLeft'||c===37)){
+var dc=Array.prototype.slice.call(dList.querySelectorAll('.d-card')),di=dc.indexOf(document.activeElement);
+if((e.key==='ArrowRight'||c===39)&&di<dc.length-1){e.preventDefault();dc[di+1].focus()}
+if((e.key==='ArrowLeft'||c===37)&&di>0){e.preventDefault();dc[di-1].focus()}
+}else if(e.key==='Escape'||e.key==='Backspace'||c===4||c===27||c===8){
+e.preventDefault();
+goBack();
+}
+return;
+}
+var f=Array.prototype.slice.call(document.querySelectorAll('.pill-btn,#qBox,.lang-btn,.mic-btn,.cat-btn,.video-card')).filter(function(el){return el.offsetParent!==null});
+var i=f.indexOf(document.activeElement);
+if(e.key==='ArrowRight'||c===39||e.key==='ArrowDown'||c===40){if(i>=0&&i<f.length-1){e.preventDefault();f[i+1].focus()}}
+else if(e.key==='ArrowLeft'||c===37||e.key==='ArrowUp'||c===38){if(i>0){e.preventDefault();f[i-1].focus()}}
+else if((e.key==='Enter'||c===13)&&document.activeElement===qBox)doSearch(null,false);
+});
+</script>
+</body>
+</html>
